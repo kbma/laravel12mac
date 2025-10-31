@@ -1,0 +1,67 @@
+# ==============================
+# Fichier docker-compose.yml
+# Projet : MonERP
+# Objectif : Démarrer une application PHP + MySQL avec Docker
+# ==============================
+
+services:   # Définition des services (conteneurs)
+  app:      # --- Service 1 : Application Web PHP ---
+    build:                # On construit l'image à partir d'un Dockerfile local
+      context: .          # Le répertoire courant (où se trouve le Dockerfile)
+      dockerfile: Dockerfile   # Nom du fichier Dockerfile à utiliser
+    image: monerp-php      # Nom attribué à l'image générée (réutilisable)
+    container_name: monerp_app   # Nom du conteneur visible dans Docker
+    ports:
+      - "8080:80"          # On mappe le port 80 du conteneur sur le port 8080 du PC
+                           # => accessible sur http://localhost:8080
+    volumes:
+      - ./monerp:/var/www/html  # Synchronise le dossier local "monerp" avec le dossier /var/www/html du conteneur
+                                # => les modifications locales sont visibles instantanément dans le conteneur
+    depends_on:
+      - db                # Le conteneur "app" dépend du conteneur "db"
+                          # => Docker démarre d’abord la base de données avant l’application
+    networks:
+      - monerp            # Le service est connecté au réseau "monerp" (pour communiquer avec la DB)
+
+  db:     # --- Service 2 : Base de données MySQL ---
+    image: mysql:8.4        # Utilise l’image officielle MySQL version 8.4
+    container_name: monerp_db   # Nom du conteneur MySQL
+    restart: unless-stopped     # Redémarre automatiquement sauf si on l’arrête manuellement
+    ports:
+      - "3307:3306"        # Mappe le port 3306 (MySQL) du conteneur sur le port 3307 de la machine hôte
+                           # => accès possible via localhost:3307
+    environment:           # Variables d’environnement MySQL
+      MYSQL_DATABASE: monerp         # Nom de la base de données créée au démarrage
+      MYSQL_USER: monerp             # Nom d'utilisateur standard
+      MYSQL_PASSWORD: monerp         # Mot de passe de l'utilisateur
+      MYSQL_ROOT_PASSWORD: root      # Mot de passe administrateur (root)
+    volumes:
+      - db_data:/var/lib/mysql       # Volume persistant pour stocker les données MySQL
+                                     # => les données sont conservées même si le conteneur est supprimé
+    networks:
+      - monerp                       # Connecte le service DB au même réseau que l'application PHP
+
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    container_name: monerp_phpmyadmin
+    restart: unless-stopped
+    ports:
+      - "8081:80"
+    environment:
+      PMA_HOST: db
+      PMA_USER: monerp
+      PMA_PASSWORD: monerp
+    depends_on:
+      - db
+    networks:
+      - monerp
+# --- Réseau Docker ---
+networks:
+  monerp:               # Création d’un réseau interne nommé "monerp"
+                        # Permet aux services "app" et "db" de communiquer entre eux via leurs noms
+
+# --- Volume Docker ---
+volumes:
+  db_data:              # Volume persistant nommé "db_data"
+                        # Stocke les fichiers de la base de données (répertoire /var/lib/mysql)
+                        # => évite la perte de données lors d’un redémarrage
